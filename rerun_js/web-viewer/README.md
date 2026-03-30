@@ -60,6 +60,43 @@ You can open the example via CodeSandbox: https://codesandbox.io/s/github/rerun-
 This package only targets recent versions of browsers.
 If your target browser does not support Wasm imports or top-level await, you may need to install additional plugins for your bundler.
 
+## Build from source (Rerun repo)
+
+If you are developing Rerun itself (e.g. changing the Rust/egui viewer, wasm code, fonts, etc.) and want to generate a new local package for a web app to consume, you need to rebuild the wasm + JS bindings and then pack this directory as an npm tarball.
+
+From the Rerun repo root:
+
+```sh
+cd rerun_js/web-viewer
+
+# Install JS deps (only needed once):
+yarn
+
+# Rebuild wasm + compile TypeScript:
+yarn build
+
+# Create a local tarball:
+yarn pack
+```
+
+This produces `rerun_js/web-viewer/web-viewer.tar.gz`.
+
+### Install the locally built package in your web project
+
+In your web project:
+
+```sh
+npm i /path/to/rerun_js/web-viewer/web-viewer.tar.gz
+```
+
+### Debug builds
+
+```sh
+cd rerun_js/web-viewer
+yarn build:debug
+yarn pack
+```
+
 For more information about using the package, visit:
 - [Integration docs](https://rerun.io/docs/howto/integrations/embed-web#using-the-javascript-package).
 - [Package docs](https://ref.rerun.io/docs/js/0.26.0/web-viewer/index.html).

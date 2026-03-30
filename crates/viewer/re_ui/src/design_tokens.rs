@@ -5,7 +5,7 @@ use anyhow::Context as _;
 use egui::{Color32, Margin, Stroke, Theme, Vec2};
 
 use crate::color_table::{ColorTable, ColorToken, Hue, Scale};
-use crate::{CUSTOM_WINDOW_DECORATIONS, format_with_decimals_in_range};
+use crate::{format_with_decimals_in_range, CUSTOM_WINDOW_DECORATIONS};
 
 #[derive(Debug)]
 pub struct AlertVisuals {
@@ -444,11 +444,27 @@ impl DesignTokens {
                 "../data/Inter-Medium.otf"
             ))),
         );
+        font_definitions.font_data.insert(
+            "NotoSansSC-Regular-subset".into(),
+            std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
+                "../data/NotoSansSC-Regular-subset.ttf"
+            ))),
+        );
         font_definitions
             .families
             .get_mut(&egui::FontFamily::Proportional)
             .unwrap()
             .insert(0, "Inter-Medium".into());
+        font_definitions
+            .families
+            .get_mut(&egui::FontFamily::Proportional)
+            .unwrap()
+            .push("NotoSansSC-Regular-subset".into());
+        font_definitions
+            .families
+            .get_mut(&egui::FontFamily::Monospace)
+            .unwrap()
+            .push("NotoSansSC-Regular-subset".into());
         ctx.set_fonts(font_definitions);
     }
 
