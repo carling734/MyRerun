@@ -137,7 +137,12 @@ pub fn build(
 
         // Note that we can't use RUSTFLAGS here directly since having more than one flag on set via
         // `cmd.env("RUSTFLAGS", rustflags)` completely messes up the rustc invocation no matter how we quote it.
-        cmd.arg("--config=.cargo/config.toml");
+        //
+        // Cargo's `--config` CLI flag expects *dotted key expressions*, not a path to a config file.
+        // Passing a file path here breaks on stable Cargo and prevents wasm builds.
+        //
+        // If we ever need to share config between commands, prefer using config in the workspace
+        // (e.g. `.cargo/config.toml`) or `CARGO_HOME`, rather than injecting it via `--config`.
 
         // When executing this script from a Rust build script, do _not_, under any circumstances,
         // allow pre-encoded `RUSTFLAGS` to leak into the current environment.
@@ -208,51 +213,76 @@ pub fn build(
     }
 
     if profile == Profile::WebRelease {
-        eprintln!("Optimizing wasm with wasm-opt…");
-        let start_time = Instant::now();
-
-        // to get wasm-opt:  apt/brew/dnf install binaryen
-        let mut cmd = std::process::Command::new("wasm-opt");
-
-        let mut args = vec![
-            wasm_path.as_str(),
-            "-O2",
-            "--output",
-            wasm_path.as_str(),
-            "--enable-reference-types",
-            // We compile with `-Ctarget-feature=+simd128,+bulk-memory,+nontrapping-fptoint,+multivalue`
-            // (see `.cargo/config.toml`). The JS loader feature-detects SIMD
-            // before loading the .wasm; every other feature here shipped strictly
-            // earlier in Chrome/Firefox/Safari, so the SIMD check covers them too.
-            "--enable-simd",
-            "--enable-bulk-memory",
-            "--enable-nontrapping-float-to-int",
-            "--enable-multivalue",
-            "--vacuum",
-        ];
-        if debug_symbols {
-            args.push("-g");
-        } else {
-            args.push("--strip-debug");
-        }
-        cmd.args(args);
-        eprintln!("{root_dir}> {cmd:?}");
-
-        let output = cmd
-            .current_dir(root_dir)
+        // NOTE: wasm-bindgen's externref table init is known to break at runtime when using older
+        // versions of `wasm-opt` (binaryen) together with reference types:
+        // `RangeError: WebAssembly.Table.grow(): failed to grow table by 4`
+        // at `__wbindgen_init_externref_table`.
+        //
+        // Avoid shipping a subtly broken wasm by skipping wasm-opt unless it's new enough.
+        let wasm_opt_ok = std::process::Command::new("wasm-opt")
+            .arg("--version")
             .output()
-            .context("Failed to run wasm-opt, it may not be installed")?;
+            .ok()
+            .and_then(|out| {
+                let s = String::from_utf8(out.stdout).ok()?;
+                // e.g. "wasm-opt version 105"
+                let v = s.split_whitespace().last()?.parse::<u32>().ok()?;
+                Some(v >= 123)
+            })
+            .unwrap_or(false);
 
-        anyhow::ensure!(
-            output.status.success(),
-            "Failed to run wasm-opt:\n{}",
-            String::from_utf8_lossy(&output.stderr),
-        );
+        if wasm_opt_ok {
+            eprintln!("Optimizing wasm with wasm-opt…");
+            let start_time = Instant::now();
 
-        eprintln!(
-            "Optimized wasm in {:.1}s\n",
-            start_time.elapsed().as_secs_f32()
-        );
+            // to get wasm-opt:  apt/brew/dnf install binaryen
+            let mut cmd = std::process::Command::new("wasm-opt");
+
+            let mut args = vec![
+                wasm_path.as_str(),
+                "-O2",
+                "--output",
+                wasm_path.as_str(),
+                "--enable-reference-types",
+                // We compile with `-Ctarget-feature=+simd128,+bulk-memory,+nontrapping-fptoint,+multivalue`
+                // (see `.cargo/config.toml`). The JS loader feature-detects SIMD
+                // before loading the .wasm; every other feature here shipped strictly
+                // earlier in Chrome/Firefox/Safari, so the SIMD check covers them too.
+                "--enable-simd",
+                "--enable-bulk-memory",
+                "--enable-nontrapping-float-to-int",
+                "--enable-multivalue",
+                "--vacuum",
+            ];
+            if debug_symbols {
+                args.push("-g");
+            } else {
+                args.push("--strip-debug");
+            }
+            cmd.args(args);
+            eprintln!("{root_dir}> {cmd:?}");
+
+            let output = cmd
+                .current_dir(&root_dir)
+                .output()
+                .context("Failed to run wasm-opt, it may not be installed")?;
+
+            anyhow::ensure!(
+                output.status.success(),
+                "Failed to run wasm-opt:\n{}",
+                String::from_utf8_lossy(&output.stderr),
+            );
+
+            eprintln!(
+                "Optimized wasm in {:.1}s\n",
+                start_time.elapsed().as_secs_f32()
+            );
+        } else {
+            eprintln!(
+                "Skipping wasm-opt: binaryen is too old for reference-types externref init.\n\
+                 Install a newer `wasm-opt` (binaryen >= 123) to re-enable wasm optimization.\n"
+            );
+        }
     }
 
     // --------------------------------------------------------------------------------

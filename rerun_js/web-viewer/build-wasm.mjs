@@ -87,7 +87,7 @@ return Object.assign(__wbg_init, { initSync, deinit }, exports);
 }
 `;
 
-  // Since we are nulling `wasm` we also have to patch the closure destructor code to let things be cleaned up fully.
+  // Since we are resetting `wasm` we also have to patch the closure destructor code to let things be cleaned up fully.
   // Otherwise we end up with an exceptioon during closure destruction which prevents the references from all being
   // cleaned up properly.
   // TODO(jprochazk): Can we force these to run before we null `wasm` instead?

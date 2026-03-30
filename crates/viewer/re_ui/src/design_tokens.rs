@@ -533,11 +533,27 @@ impl DesignTokens {
                 "../data/Inter-Medium.otf"
             ))),
         );
+        font_definitions.font_data.insert(
+            "NotoSansSC-Regular-subset".into(),
+            std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
+                "../data/NotoSansSC-Regular-subset.ttf"
+            ))),
+        );
         font_definitions
             .families
             .get_mut(&egui::FontFamily::Proportional)
             .unwrap()
             .insert(0, "Inter-Medium".into());
+        font_definitions
+            .families
+            .get_mut(&egui::FontFamily::Proportional)
+            .unwrap()
+            .push("NotoSansSC-Regular-subset".into());
+        font_definitions
+            .families
+            .get_mut(&egui::FontFamily::Monospace)
+            .unwrap()
+            .push("NotoSansSC-Regular-subset".into());
         ctx.set_fonts(font_definitions);
     }
 

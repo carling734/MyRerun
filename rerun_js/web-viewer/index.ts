@@ -135,7 +135,20 @@ async function load(
     ]);
   }
   let bindgen = get_wasm_bindgen();
-  await bindgen({ module_or_path: _wasm_module });
+  try {
+    await bindgen({ module_or_path: _wasm_module });
+  } catch (e) {
+    // If init fails we must aggressively clean up wasm-bindgen globals.
+    // Otherwise a retry can leak function-table entries and eventually hit:
+    // `WebAssembly.Table.grow(): failed to grow table`.
+    try {
+      // @ts-ignore
+      bindgen.deinit?.();
+    } catch {
+      // Best-effort cleanup only.
+    }
+    throw e;
+  }
   return class extends bindgen.WebHandle {
     free() {
       super.free();
